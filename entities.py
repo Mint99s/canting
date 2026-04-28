@@ -1,56 +1,19 @@
 # -*- coding: utf-8 -*-
-"""游戏对象类"""
+"""游戏对象类 - 卡通风格"""
 
 import pygame
 import random
 import os
 from config import *
-
-
-# 全局素材缓存
-_asset_cache = {}
-
-
-def load_asset(path, scale_size=None):
-    """加载素材并缓存"""
-    global _asset_cache
-    
-    if path in _asset_cache:
-        return _asset_cache[path]
-    
-    try:
-        if os.path.exists(path):
-            image = pygame.image.load(path).convert_alpha()
-            if scale_size:
-                image = pygame.transform.scale(image, scale_size)
-            _asset_cache[path] = image
-            return image
-    except Exception as e:
-        print(f"警告: 无法加载素材 {path}: {e}")
-    
-    _asset_cache[path] = None
-    return None
-
-
-# 预加载顾客素材
-_customer_images = []
-for path in ASSET_PATHS['customers']:
-    img = load_asset(path)
-    if img:
-        _customer_images.append(img)
-
-# 预加载家具素材
-_table_image = load_asset(ASSET_PATHS['furniture']['table'])
-_stove_idle_image = load_asset(ASSET_PATHS['furniture']['stove_idle'])
-_stove_cooking_image = load_asset(ASSET_PATHS['furniture']['stove_cooking'])
-
-# 预加载食物素材
-_dish_image = load_asset(ASSET_PATHS['food']['dish'])
-_rice_image = load_asset(ASSET_PATHS['food']['rice'])
+from utils import (
+    get_chinese_font, draw_text, draw_rounded_rect,
+    draw_cartoon_character, draw_cartoon_table, 
+    draw_cartoon_stove, draw_cartoon_button
+)
 
 
 class Customer:
-    """顾客类"""
+    """顾客类 - 卡通风格"""
     
     def __init__(self, game):
         self.game = game
@@ -68,18 +31,6 @@ class Customer:
         self.age = random.choice(['young', 'middle', 'old'])
         self.personality = random.choice(['patient', 'normal', 'impatient'])
         
-        # 外观属性
-        self.color = self._get_random_color()
-        self.size = (40, 60)
-        
-        # 加载顾客图片
-        self.image = None
-        if _customer_images:
-            self.image = random.choice(_customer_images)
-            # 调整图片大小
-            if self.image:
-                self.image = pygame.transform.scale(self.image, (50, 80))
-        
         # 位置和动画
         self.x = -50
         self.y = SCREEN_HEIGHT // 2
@@ -87,19 +38,18 @@ class Customer:
         self.target_y = SCREEN_HEIGHT // 2
         self.speed = 2
         
-    def _get_random_color(self):
-        """获取随机颜色"""
-        colors = [
-            (255, 182, 193),  # 粉色
-            (173, 216, 230),  # 浅蓝
-            (144, 238, 144),  # 浅绿
-            (255, 218, 185),  # 桃色
-            (221, 160, 221),  # 淡紫
-        ]
-        return random.choice(colors)
-    
+        # 动画帧计数器
+        self.anim_frame = 0
+        self.anim_timer = 0
+        
     def update(self, dt):
         """更新顾客状态"""
+        # 动画帧更新
+        self.anim_timer += dt
+        if self.anim_timer > 0.1:
+            self.anim_frame = (self.anim_frame + 1) % 4
+            self.anim_timer = 0
+        
         # 移动动画
         if self.x != self.target_x or self.y != self.target_y:
             dx = self.target_x - self.x
@@ -201,72 +151,72 @@ class Customer:
             self.target_x = -50
             self.target_y = SCREEN_HEIGHT // 2
     
-    def draw(self, screen):
-        """绘制顾客"""
-        # 优先使用PNG素材
-        if self.image:
-            # 绘制PNG图片
-            img_rect = self.image.get_rect(center=(int(self.x), int(self.y)))
-            screen.blit(self.image, img_rect)
-        else:
-            # 备用：使用原有的绘制方法
-            # 绘制身体
-            pygame.draw.ellipse(screen, self.color, 
-                               (self.x - self.size[0]//2, self.y - self.size[1]//2, 
-                                self.size[0], self.size[1]))
-            
-            # 绘制头部
-            head_color = (255, 228, 196)  # 肤色
-            pygame.draw.circle(screen, head_color, (int(self.x), int(self.y - self.size[1]//2 + 10)), 15)
-        
-        # 绘制状态指示（无论是否使用PNG素材都需要显示）
+    def get_mood(self):
+        """获取心情"""
         if self.state == CUSTOMER_STATE_ANGRY:
-            # 生气表情
-            if not self.image:
-                pygame.draw.circle(screen, RED, (int(self.x), int(self.y - self.size[1]//2 + 10)), 15, 2)
-            # 绘制愤怒符号
-            font = pygame.font.Font(None, 20)
-            text = font.render("!", True, RED)
-            screen.blit(text, (self.x + 15, self.y - 40))
-        elif self.state == CUSTOMER_STATE_WAITING_FOR_TABLE:
-            # 等待桌子
-            font = pygame.font.Font(None, 18)
-            text = font.render("等待座位", True, BLUE)
-            screen.blit(text, (self.x - 25, self.y - 50))
-        elif self.state == CUSTOMER_STATE_WAITING_TO_ORDER:
-            # 等待点餐
-            font = pygame.font.Font(None, 18)
-            text = font.render("需要点餐", True, ORANGE)
-            screen.blit(text, (self.x - 25, self.y - 50))
-        elif self.state == CUSTOMER_STATE_WAITING_FOR_FOOD:
-            # 等待食物
-            font = pygame.font.Font(None, 18)
-            text = font.render("等待食物", True, YELLOW)
-            screen.blit(text, (self.x - 25, self.y - 50))
-        elif self.state == CUSTOMER_STATE_EATING:
-            # 用餐中
-            font = pygame.font.Font(None, 18)
-            text = font.render("用餐中", True, GREEN)
-            screen.blit(text, (self.x - 20, self.y - 50))
+            return 'angry'
+        elif self.patience > 60:
+            return 'happy'
+        else:
+            return 'neutral'
+    
+    def draw(self, screen):
+        """绘制顾客 - 卡通风格"""
+        # 确定心情
+        mood = self.get_mood()
         
-        # 绘制耐心条（无论是否使用PNG素材都需要显示）
+        # 绘制卡通角色
+        draw_cartoon_character(
+            screen, int(self.x), int(self.y),
+            character_type='customer',
+            gender=self.gender,
+            mood=mood
+        )
+        
+        # 绘制状态指示
+        status_text = ""
+        status_color = (0, 0, 0)
+        
+        if self.state == CUSTOMER_STATE_ANGRY:
+            # 生气表情 - 红色感叹号
+            font = get_chinese_font(24)
+            text = font.render("!", True, (255, 0, 0))
+            screen.blit(text, (self.x + 15, self.y - 50))
+        elif self.state == CUSTOMER_STATE_WAITING_FOR_TABLE:
+            status_text = "等待座位"
+            status_color = (65, 105, 225)
+        elif self.state == CUSTOMER_STATE_WAITING_TO_ORDER:
+            status_text = "需要点餐"
+            status_color = (255, 140, 0)
+        elif self.state == CUSTOMER_STATE_WAITING_FOR_FOOD:
+            status_text = "等待食物"
+            status_color = (255, 215, 0)
+        elif self.state == CUSTOMER_STATE_EATING:
+            status_text = "用餐中"
+            status_color = (50, 205, 50)
+        
+        if status_text:
+            draw_text(screen, status_text, self.x, self.y - 55, size=18, color=status_color, center=True)
+        
+        # 绘制耐心条
         if self.state not in [CUSTOMER_STATE_LEAVING, CUSTOMER_STATE_ANGRY, CUSTOMER_STATE_ENTERING]:
-            bar_width = 40
-            bar_height = 5
+            bar_width = 50
+            bar_height = 8
             bar_x = self.x - bar_width // 2
-            bar_y = self.y + 40
+            bar_y = self.y + 45
             
-            # 背景
-            pygame.draw.rect(screen, LIGHT_GRAY, (bar_x, bar_y, bar_width, bar_height))
+            # 背景（圆角）
+            draw_rounded_rect(screen, (200, 200, 200), (bar_x, bar_y, bar_width, bar_height), 4)
             
             # 填充
-            patience_color = GREEN if self.patience > 60 else YELLOW if self.patience > 30 else RED
+            patience_color = (50, 205, 50) if self.patience > 60 else (255, 215, 0) if self.patience > 30 else (255, 69, 0)
             fill_width = int(bar_width * (self.patience / 100))
-            pygame.draw.rect(screen, patience_color, (bar_x, bar_y, fill_width, bar_height))
+            if fill_width > 0:
+                draw_rounded_rect(screen, patience_color, (bar_x, bar_y, fill_width, bar_height), 4)
 
 
 class Table:
-    """餐桌类"""
+    """餐桌类 - 卡通风格"""
     
     def __init__(self, x, y, table_id):
         self.id = table_id
@@ -294,49 +244,18 @@ class Table:
             self.is_available = True
     
     def draw(self, screen):
-        """绘制桌子"""
-        # 优先使用PNG素材
-        if _table_image:
-            # 调整图片大小
-            scaled_table = pygame.transform.scale(_table_image, (self.width + 20, self.height + 50))
-            img_rect = scaled_table.get_rect(center=(int(self.x), int(self.y)))
-            screen.blit(scaled_table, img_rect)
-        else:
-            # 备用：使用原有的绘制方法
-            # 绘制桌面
-            pygame.draw.rect(screen, BROWN, 
-                            (self.x - self.width//2, self.y - self.height//2, 
-                             self.width, self.height), border_radius=10)
-            
-            # 绘制桌面边缘
-            pygame.draw.rect(screen, LIGHT_BROWN, 
-                            (self.x - self.width//2 + 5, self.y - self.height//2 + 5, 
-                             self.width - 10, self.height - 10), border_radius=8)
-            
-            # 绘制桌腿
-            leg_width = 10
-            leg_height = 30
-            pygame.draw.rect(screen, DARK_GRAY, 
-                            (self.x - self.width//2 + 10, self.y + self.height//2, 
-                             leg_width, leg_height))
-            pygame.draw.rect(screen, DARK_GRAY, 
-                            (self.x + self.width//2 - 20, self.y + self.height//2, 
-                             leg_width, leg_height))
+        """绘制桌子 - 卡通风格"""
+        # 绘制卡通餐桌
+        draw_cartoon_table(screen, int(self.x), int(self.y), self.is_available)
         
-        # 绘制可用状态指示（无论是否使用PNG素材都需要显示）
-        if self.is_available:
-            font = pygame.font.Font(None, 20)
-            text = font.render("空闲", True, GREEN)
-            screen.blit(text, (self.x - 15, self.y - 10))
-        else:
-            # 显示座位上的顾客数量
-            font = pygame.font.Font(None, 20)
-            text = font.render(f"{len(self.customers)}/{TABLE_SETTINGS['capacity']}", True, BLUE)
-            screen.blit(text, (self.x - 15, self.y - 10))
+        # 显示座位上的顾客数量
+        if not self.is_available:
+            text = f"{len(self.customers)}/{TABLE_SETTINGS['capacity']}"
+            draw_text(screen, text, self.x, self.y - 15, size=20, color=(65, 105, 225), center=True)
 
 
 class Chef:
-    """厨师类"""
+    """厨师类 - 卡通风格"""
     
     def __init__(self, chef_id, level=1):
         self.id = chef_id
@@ -379,59 +298,51 @@ class Chef:
         return False
     
     def draw(self, screen, x, y):
-        """绘制厨师"""
-        # 优先使用PNG素材绘制炉灶
-        stove_image = _stove_cooking_image if self.state == CHEF_STATE_COOKING else _stove_idle_image
-        if stove_image:
-            # 调整图片大小
-            scaled_stove = pygame.transform.scale(stove_image, (100, 80))
-            img_rect = scaled_stove.get_rect(center=(int(x), int(y)))
-            screen.blit(scaled_stove, img_rect)
-        else:
-            # 备用：使用原有的绘制方法
-            # 厨师身体
-            pygame.draw.ellipse(screen, WHITE, (x - 20, y - 30, 40, 60))
-            
-            # 厨师帽
-            pygame.draw.polygon(screen, WHITE, [(x - 25, y - 40), (x, y - 70), (x + 25, y - 40)])
-            
-            # 头部
-            pygame.draw.circle(screen, (255, 228, 196), (x, y - 30), 15)
+        """绘制厨师 - 卡通风格"""
+        # 绘制炉灶
+        is_cooking = self.state == CHEF_STATE_COOKING
+        draw_cartoon_stove(screen, int(x), int(y), is_cooking)
         
-        # 状态指示（无论是否使用PNG素材都需要显示）
+        # 绘制厨师角色（在炉灶旁边）
+        chef_x = x - 50
+        chef_y = y
+        mood = 'happy' if not is_cooking else 'neutral'
+        draw_cartoon_character(
+            screen, int(chef_x), int(chef_y),
+            character_type='chef',
+            gender='male',
+            mood=mood
+        )
+        
+        # 状态指示
         if self.state == CHEF_STATE_COOKING:
-            font = pygame.font.Font(None, 20)
-            text = font.render("烹饪中", True, ORANGE)
-            screen.blit(text, (x - 25, y + 40))
+            draw_text(screen, "烹饪中", x, y + 50, size=18, color=(255, 140, 0), center=True)
             
             # 绘制烹饪进度条
             if self.current_order:
-                bar_width = 50
-                bar_height = 6
+                bar_width = 60
+                bar_height = 8
                 bar_x = x - bar_width // 2
-                bar_y = y + 55
+                bar_y = y + 65
                 
-                pygame.draw.rect(screen, LIGHT_GRAY, (bar_x, bar_y, bar_width, bar_height))
+                draw_rounded_rect(screen, (200, 200, 200), (bar_x, bar_y, bar_width, bar_height), 4)
                 
                 cook_speed_bonus = STAFF_TYPES['chef']['cook_speed_bonus'][self.level - 1]
                 effective_cook_time = self.current_order.menu_item['cook_time'] * (1 - cook_speed_bonus)
                 progress = min(1, self.cook_timer / effective_cook_time)
                 
                 fill_width = int(bar_width * progress)
-                pygame.draw.rect(screen, ORANGE, (bar_x, bar_y, fill_width, bar_height))
+                if fill_width > 0:
+                    draw_rounded_rect(screen, (255, 140, 0), (bar_x, bar_y, fill_width, bar_height), 4)
         else:
-            font = pygame.font.Font(None, 20)
-            text = font.render("空闲", True, GREEN)
-            screen.blit(text, (x - 15, y + 40))
+            draw_text(screen, "空闲", x, y + 50, size=18, color=(50, 205, 50), center=True)
         
         # 显示等级
-        font = pygame.font.Font(None, 18)
-        level_text = font.render(f"Lv.{self.level}", True, BLUE)
-        screen.blit(level_text, (x - 15, y - 80))
+        draw_text(screen, f"Lv.{self.level}", x, y - 60, size=16, color=(65, 105, 225), center=True)
 
 
 class Waiter:
-    """服务员类"""
+    """服务员类 - 卡通风格"""
     
     def __init__(self, waiter_id, level=1):
         self.id = waiter_id
@@ -443,16 +354,31 @@ class Waiter:
         self.y = KITCHEN_SETTINGS['position'][1]
         self.speed = 3
         
+        # 动画帧计数器
+        self.anim_frame = 0
+        self.anim_timer = 0
+        
     def update(self, dt):
         """更新服务员状态"""
+        # 动画帧更新
+        self.anim_timer += dt
+        if self.anim_timer > 0.1:
+            self.anim_frame = (self.anim_frame + 1) % 4
+            self.anim_timer = 0
+        
         if self.state == WAITER_STATE_SERVING:
             # 移动到目标位置
             if self.current_task:
                 # 确定目标位置
-                if self.task_type == WAITER_STATE_SERVING and isinstance(self.current_task, Order):
+                if self.task_type == WAITER_STATE_SERVING:
                     # 送食物到顾客
-                    target_x = self.current_task.customer.x
-                    target_y = self.current_task.customer.y
+                    from game_logic import Order
+                    if isinstance(self.current_task, Order):
+                        target_x = self.current_task.customer.x
+                        target_y = self.current_task.customer.y
+                    else:
+                        target_x = self.x
+                        target_y = self.y
                 elif self.task_type == WAITER_STATE_TAKING_ORDER and isinstance(self.current_task, Customer):
                     # 为顾客点餐
                     target_x = self.current_task.x
@@ -481,6 +407,8 @@ class Waiter:
     
     def _complete_task(self):
         """完成任务"""
+        from game_logic import Order
+        
         if self.task_type == WAITER_STATE_SERVING and isinstance(self.current_task, Order):
             # 送食物
             self.current_task.customer.receive_food()
@@ -544,35 +472,36 @@ class Waiter:
         return False
     
     def draw(self, screen):
-        """绘制服务员"""
-        # 服务员身体
-        pygame.draw.ellipse(screen, LIGHT_GRAY, (self.x - 15, self.y - 25, 30, 50))
+        """绘制服务员 - 卡通风格"""
+        # 确定心情
+        mood = 'happy' if self.state == WAITER_STATE_IDLE else 'neutral'
         
-        # 头部
-        pygame.draw.circle(screen, (255, 228, 196), (self.x, self.y - 25), 12)
-        
-        # 托盘
-        if self.task_type == WAITER_STATE_SERVING:
-            pygame.draw.ellipse(screen, BROWN, (self.x - 20, self.y - 40, 40, 10))
+        # 绘制卡通角色
+        draw_cartoon_character(
+            screen, int(self.x), int(self.y),
+            character_type='waiter',
+            gender='female' if self.id % 2 == 0 else 'male',
+            mood=mood
+        )
         
         # 状态指示
         if self.state == WAITER_STATE_SERVING:
-            font = pygame.font.Font(None, 18)
             if self.task_type == WAITER_STATE_TAKING_ORDER:
-                text = font.render("点餐中", True, ORANGE)
+                status_text = "点餐中"
+                status_color = (255, 140, 0)
             elif self.task_type == WAITER_STATE_SERVING:
-                text = font.render("送餐中", True, GREEN)
+                status_text = "送餐中"
+                status_color = (50, 205, 50)
             elif self.task_type == WAITER_STATE_COLLECTING_PAYMENT:
-                text = font.render("收款中", True, BLUE)
+                status_text = "收款中"
+                status_color = (65, 105, 225)
             else:
-                text = font.render("服务中", True, YELLOW)
-            screen.blit(text, (self.x - 25, self.y + 30))
+                status_text = "服务中"
+                status_color = (255, 215, 0)
+            
+            draw_text(screen, status_text, self.x, self.y + 35, size=16, color=status_color, center=True)
         else:
-            font = pygame.font.Font(None, 18)
-            text = font.render("空闲", True, GREEN)
-            screen.blit(text, (self.x - 15, self.y + 30))
+            draw_text(screen, "空闲", self.x, self.y + 35, size=16, color=(50, 205, 50), center=True)
         
         # 显示等级
-        font = pygame.font.Font(None, 16)
-        level_text = font.render(f"Lv.{self.level}", True, BLUE)
-        screen.blit(level_text, (self.x - 12, self.y - 45))
+        draw_text(screen, f"Lv.{self.level}", self.x, self.y - 50, size=14, color=(65, 105, 225), center=True)

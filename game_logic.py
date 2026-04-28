@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""游戏逻辑模块"""
+"""游戏逻辑模块 - 卡通风格"""
 
 import pygame
 import random
@@ -7,39 +7,11 @@ import sys
 import os
 from config import *
 from entities import Customer, Table, Chef, Waiter
-
-
-# 全局素材缓存
-_asset_cache = {}
-
-
-def load_asset(path, scale_size=None):
-    """加载素材并缓存"""
-    global _asset_cache
-    
-    if path in _asset_cache:
-        return _asset_cache[path]
-    
-    try:
-        if os.path.exists(path):
-            image = pygame.image.load(path).convert_alpha()
-            if scale_size:
-                image = pygame.transform.scale(image, scale_size)
-            _asset_cache[path] = image
-            return image
-    except Exception as e:
-        print(f"警告: 无法加载素材 {path}: {e}")
-    
-    _asset_cache[path] = None
-    return None
-
-
-# 预加载UI素材
-_background_image = load_asset(ASSET_PATHS['ui']['background'])
-_button_images = {}
-for key, path in ASSET_PATHS['ui'].items():
-    if key.startswith('button_'):
-        _button_images[key] = load_asset(path)
+from utils import (
+    get_chinese_font, draw_text, draw_rounded_rect,
+    draw_cartoon_character, draw_cartoon_table, 
+    draw_cartoon_stove, draw_cartoon_button
+)
 
 
 class Order:
@@ -58,7 +30,7 @@ class Order:
 
 
 class Game:
-    """游戏主类"""
+    """游戏主类 - 卡通风格"""
     
     def __init__(self, screen):
         self.screen = screen
@@ -86,11 +58,6 @@ class Game:
         
         # 初始化游戏对象
         self._init_game_objects()
-        
-        # 字体
-        self.font_small = pygame.font.Font(None, FONT_SMALL)
-        self.font_medium = pygame.font.Font(None, FONT_MEDIUM)
-        self.font_large = pygame.font.Font(None, FONT_LARGE)
         
         # 按钮
         self.buttons = {}
@@ -120,45 +87,39 @@ class Game:
             SCREEN_WIDTH // 2 - BUTTON_WIDTH // 2,
             SCREEN_HEIGHT // 2 - 50,
             BUTTON_WIDTH, BUTTON_HEIGHT,
-            "开始游戏", self._start_game, color=GREEN,
-            image_key='button_start'
+            "开始游戏", self._start_game, color=(50, 205, 50)
         )
         
         self.buttons['menu_quit'] = Button(
             SCREEN_WIDTH // 2 - BUTTON_WIDTH // 2,
             SCREEN_HEIGHT // 2 + 30,
             BUTTON_WIDTH, BUTTON_HEIGHT,
-            "退出游戏", self._quit_game, color=RED,
-            image_key='button_quit'
+            "退出游戏", self._quit_game, color=(255, 99, 71)
         )
         
         # 游戏中按钮
         self.buttons['game_pause'] = Button(
             SCREEN_WIDTH - 170, 10,
             BUTTON_WIDTH, BUTTON_HEIGHT,
-            "暂停", self._toggle_pause, color=YELLOW,
-            image_key='button_pause'
+            "暂停", self._toggle_pause, color=(255, 215, 0)
         )
         
         self.buttons['upgrade_chef'] = Button(
             10, 120,
             BUTTON_WIDTH, BUTTON_HEIGHT,
-            "升级厨师", self._upgrade_chef, color=ORANGE,
-            image_key='button_upgrade'
+            "升级厨师", self._upgrade_chef, color=(255, 165, 0)
         )
         
         self.buttons['upgrade_waiter'] = Button(
             10, 180,
             BUTTON_WIDTH, BUTTON_HEIGHT,
-            "升级服务员", self._upgrade_waiter, color=ORANGE,
-            image_key='button_upgrade'
+            "升级服务员", self._upgrade_waiter, color=(255, 165, 0)
         )
         
         self.buttons['unlock_menu'] = Button(
             10, 240,
             BUTTON_WIDTH, BUTTON_HEIGHT,
-            "解锁菜单", self._unlock_menu, color=PINK,
-            image_key='button_unlock'
+            "解锁菜单", self._unlock_menu, color=(255, 192, 203)
         )
         
         # 暂停菜单按钮
@@ -166,16 +127,14 @@ class Game:
             SCREEN_WIDTH // 2 - BUTTON_WIDTH // 2,
             SCREEN_HEIGHT // 2 - 50,
             BUTTON_WIDTH, BUTTON_HEIGHT,
-            "继续游戏", self._toggle_pause, color=GREEN,
-            image_key='button_continue'
+            "继续游戏", self._toggle_pause, color=(50, 205, 50)
         )
         
         self.buttons['pause_quit'] = Button(
             SCREEN_WIDTH // 2 - BUTTON_WIDTH // 2,
             SCREEN_HEIGHT // 2 + 30,
             BUTTON_WIDTH, BUTTON_HEIGHT,
-            "返回菜单", self._return_to_menu, color=RED,
-            image_key='button_quit'
+            "返回菜单", self._return_to_menu, color=(255, 99, 71)
         )
         
         # 每日结算按钮
@@ -183,8 +142,7 @@ class Game:
             SCREEN_WIDTH // 2 - BUTTON_WIDTH // 2,
             SCREEN_HEIGHT // 2 + 100,
             BUTTON_WIDTH, BUTTON_HEIGHT,
-            "下一天", self._next_day, color=GREEN,
-            image_key='button_next_day'
+            "下一天", self._next_day, color=(50, 205, 50)
         )
         
         # 游戏结束按钮
@@ -192,16 +150,14 @@ class Game:
             SCREEN_WIDTH // 2 - BUTTON_WIDTH // 2,
             SCREEN_HEIGHT // 2 + 30,
             BUTTON_WIDTH, BUTTON_HEIGHT,
-            "重新开始", self._restart_game, color=GREEN,
-            image_key='button_start'
+            "重新开始", self._restart_game, color=(50, 205, 50)
         )
         
         self.buttons['gameover_quit'] = Button(
             SCREEN_WIDTH // 2 - BUTTON_WIDTH // 2,
             SCREEN_HEIGHT // 2 + 110,
             BUTTON_WIDTH, BUTTON_HEIGHT,
-            "退出游戏", self._quit_game, color=RED,
-            image_key='button_quit'
+            "退出游戏", self._quit_game, color=(255, 99, 71)
         )
         
     def _start_game(self):
@@ -380,9 +336,6 @@ class Game:
         
     def _check_daily_end(self):
         """检查每日是否结束"""
-        # 简单的结束条件：可以设置为一定时间后，或者手动结束
-        # 这里使用简化的逻辑：当没有顾客且当天有接待过顾客时，可以结束当天
-        # 实际游戏中可能需要更复杂的逻辑
         pass
         
     def update(self, dt):
@@ -431,14 +384,8 @@ class Game:
                     
     def draw(self):
         """绘制游戏"""
-        # 优先使用背景PNG素材
-        if _background_image:
-            # 调整背景图片大小以适应屏幕
-            scaled_background = pygame.transform.scale(_background_image, (SCREEN_WIDTH, SCREEN_HEIGHT))
-            self.screen.blit(scaled_background, (0, 0))
-        else:
-            # 备用：使用纯色背景
-            self.screen.fill(LIGHT_BROWN)
+        # 背景 - 卡通风格
+        self._draw_background()
         
         if self.state == STATE_MENU:
             self._draw_menu()
@@ -454,34 +401,162 @@ class Game:
         elif self.state == STATE_VICTORY:
             self._draw_victory()
             
+    def _draw_background(self):
+        """绘制卡通风格背景"""
+        # 暖色调背景
+        self.screen.fill((255, 248, 220))
+        
+        # 绘制地板
+        floor_y = SCREEN_HEIGHT * 2 // 5
+        pygame.draw.rect(self.screen, (210, 180, 140), 
+                        (0, floor_y, SCREEN_WIDTH, SCREEN_HEIGHT - floor_y))
+        
+        # 绘制地板纹理（圆形图案）
+        for i in range(0, SCREEN_WIDTH, 80):
+            for j in range(floor_y, SCREEN_HEIGHT, 80):
+                offset_x = (j // 80) % 2 * 40
+                pygame.draw.circle(self.screen, (190, 160, 120), 
+                                  (i + offset_x, j + 40), 15)
+        
+        # 绘制墙壁
+        wall_height = floor_y
+        pygame.draw.rect(self.screen, (255, 250, 240), 
+                        (0, 0, SCREEN_WIDTH, wall_height))
+        
+        # 绘制墙壁装饰线
+        pygame.draw.rect(self.screen, (180, 140, 100), 
+                        (0, wall_height - 20, SCREEN_WIDTH, 20))
+        
+        # 绘制窗户
+        window_width = 120
+        window_height = 90
+        window_y = 50
+        
+        # 左窗户
+        window1_x = 100
+        self._draw_window(window1_x, window_y, window_width, window_height)
+        
+        # 右窗户
+        window2_x = SCREEN_WIDTH - 100 - window_width
+        self._draw_window(window2_x, window_y, window_width, window_height)
+        
+        # 绘制装饰画
+        self._draw_painting(300, 60, 80, 60, (255, 182, 193))
+        self._draw_painting(SCREEN_WIDTH - 400, 60, 80, 60, (173, 216, 230))
+    
+    def _draw_window(self, x, y, width, height):
+        """绘制卡通风格窗户"""
+        # 窗框
+        pygame.draw.rect(self.screen, (139, 90, 43), 
+                        (x - 5, y - 5, width + 10, height + 10), 5)
+        
+        # 窗户玻璃（天空色）
+        pygame.draw.rect(self.screen, (135, 206, 250), 
+                        (x, y, width, height))
+        
+        # 窗户分隔线
+        pygame.draw.rect(self.screen, (139, 90, 43), 
+                        (x + width//2 - 3, y, 6, height))
+        pygame.draw.rect(self.screen, (139, 90, 43), 
+                        (x, y + height//2 - 3, width, 6))
+        
+        # 云朵装饰
+        self._draw_cloud(x + 20, y + 20, 20)
+        self._draw_cloud(x + width - 30, y + 40, 15)
+    
+    def _draw_cloud(self, x, y, size):
+        """绘制卡通云朵"""
+        pygame.draw.circle(self.screen, (255, 255, 255), (x, y), size)
+        pygame.draw.circle(self.screen, (255, 255, 255), (x + size, y), size * 0.8)
+        pygame.draw.circle(self.screen, (255, 255, 255), (x - size//2, y + size//3), size * 0.6)
+    
+    def _draw_painting(self, x, y, width, height, color):
+        """绘制卡通装饰画"""
+        # 画框
+        pygame.draw.rect(self.screen, (139, 90, 43), 
+                        (x - 5, y - 5, width + 10, height + 10), 5)
+        
+        # 画布
+        pygame.draw.rect(self.screen, color, (x, y, width, height))
+        
+        # 简单的图案（花朵）
+        center_x = x + width // 2
+        center_y = y + height // 2
+        petal_color = (255, 255, 255)
+        
+        # 花瓣
+        for i in range(8):
+            import math
+            angle = i * math.pi / 4
+            px = center_x + int(math.cos(angle) * 15)
+            py = center_y + int(math.sin(angle) * 15)
+            pygame.draw.circle(self.screen, petal_color, (px, py), 8)
+        
+        # 花心
+        pygame.draw.circle(self.screen, (255, 215, 0), (center_x, center_y), 10)
+            
     def _draw_menu(self):
-        """绘制菜单界面"""
+        """绘制菜单界面 - 卡通风格"""
         # 标题
-        title = self.font_large.render("餐厅经营模拟", True, BROWN)
-        title_rect = title.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 4))
-        self.screen.blit(title, title_rect)
+        title_text = "餐厅经营模拟"
+        draw_text(self.screen, title_text, SCREEN_WIDTH // 2, SCREEN_HEIGHT // 4, 
+                  size=50, color=(139, 69, 19), center=True)
         
         # 副标题
-        subtitle = self.font_medium.render("Restaurant Management Simulator", True, DARK_GRAY)
-        subtitle_rect = subtitle.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 4 + 60))
-        self.screen.blit(subtitle, subtitle_rect)
+        subtitle_text = "Restaurant Management Simulator"
+        draw_text(self.screen, subtitle_text, SCREEN_WIDTH // 2, SCREEN_HEIGHT // 4 + 70, 
+                  size=28, color=(100, 100, 100), center=True)
+        
+        # 装饰元素 - 卡通食物
+        self._draw_cartoon_food(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT // 4 + 120, "dish")
+        self._draw_cartoon_food(SCREEN_WIDTH // 2 + 100, SCREEN_HEIGHT // 4 + 120, "rice")
         
         # 按钮
         self.buttons['menu_start'].draw(self.screen)
         self.buttons['menu_quit'].draw(self.screen)
         
+    def _draw_cartoon_food(self, x, y, food_type):
+        """绘制卡通食物装饰"""
+        if food_type == "dish":
+            # 盘子
+            pygame.draw.circle(self.screen, (255, 255, 255), (x, y), 30)
+            pygame.draw.circle(self.screen, (200, 200, 200), (x, y), 30, 3)
+            
+            # 食物
+            pygame.draw.ellipse(self.screen, (255, 165, 0), 
+                               (x - 20, y - 15, 40, 30))
+            pygame.draw.ellipse(self.screen, (255, 69, 0), 
+                               (x - 10, y - 8, 8, 8))
+            pygame.draw.ellipse(self.screen, (50, 205, 50), 
+                               (x + 5, y - 5, 6, 6))
+        else:
+            # 碗
+            pygame.draw.ellipse(self.screen, (255, 255, 255), 
+                               (x - 25, y - 10, 50, 30))
+            pygame.draw.ellipse(self.screen, (200, 200, 200), 
+                               (x - 25, y - 10, 50, 30), 3)
+            
+            # 米饭
+            for i in range(9):
+                rx = x - 15 + (i % 3) * 12
+                ry = y - 5 + (i // 3) * 8
+                pygame.draw.circle(self.screen, (255, 255, 255), (rx, ry), 6)
+                pygame.draw.circle(self.screen, (230, 230, 230), (rx, ry), 6, 1)
+        
     def _draw_game(self):
-        """绘制游戏界面"""
-        # 绘制厨房区域
+        """绘制游戏界面 - 卡通风格"""
+        # 绘制厨房区域背景
         kitchen_x, kitchen_y = KITCHEN_SETTINGS['position']
-        pygame.draw.rect(self.screen, GRAY, (kitchen_x - 100, kitchen_y - 100, 200, 200))
-        pygame.draw.rect(self.screen, DARK_GRAY, (kitchen_x - 95, kitchen_y - 95, 190, 190), 5)
+        draw_rounded_rect(self.screen, (180, 180, 180), 
+                         (kitchen_x - 120, kitchen_y - 120, 240, 240), 20)
+        draw_rounded_rect(self.screen, (150, 150, 150), 
+                         (kitchen_x - 115, kitchen_y - 115, 230, 230), 18, 5)
         
         # 厨房标签
-        kitchen_text = self.font_small.render("厨房", True, WHITE)
-        self.screen.blit(kitchen_text, (kitchen_x - 25, kitchen_y - 90))
+        draw_text(self.screen, "厨房", kitchen_x, kitchen_y - 105, 
+                  size=22, color=(50, 50, 50), center=True)
         
-        # 绘制厨师
+        # 绘制厨师和炉灶
         for i, chef in enumerate(self.chefs):
             chef_x = kitchen_x - 50 + i * 100
             chef_y = kitchen_y
@@ -512,49 +587,65 @@ class Game:
         self._draw_upgrade_costs()
         
     def _draw_ui(self):
-        """绘制UI信息"""
+        """绘制UI信息 - 卡通风格"""
+        # UI背景面板
+        panel_rect = (5, 5, 180, 110)
+        draw_rounded_rect(self.screen, (255, 255, 255), panel_rect, 15)
+        draw_rounded_rect(self.screen, (200, 200, 200), panel_rect, 15, 3)
+        
         # 金币
-        gold_text = self.font_medium.render(f"金币: {int(self.gold)}", True, YELLOW)
-        self.screen.blit(gold_text, (10, 10))
+        gold_text = f"金币: {int(self.gold)}"
+        draw_text(self.screen, gold_text, 15, 15, size=22, color=(255, 165, 0))
         
         # 天数
-        day_text = self.font_medium.render(f"第 {self.day} 天", True, BLUE)
-        self.screen.blit(day_text, (10, 40))
+        day_text = f"第 {self.day} 天"
+        draw_text(self.screen, day_text, 15, 45, size=22, color=(65, 105, 225))
         
         # 满意度
-        satisfaction_text = self.font_medium.render(f"满意度: {int(self.satisfaction)}%", True, 
-                                                    GREEN if self.satisfaction > 60 else 
-                                                    YELLOW if self.satisfaction > 30 else RED)
-        self.screen.blit(satisfaction_text, (10, 70))
+        satisfaction_color = (50, 205, 50) if self.satisfaction > 60 else (255, 215, 0) if self.satisfaction > 30 else (255, 69, 0)
+        satisfaction_text = f"满意度: {int(self.satisfaction)}%"
+        draw_text(self.screen, satisfaction_text, 15, 75, size=20, color=satisfaction_color)
         
         # 菜单等级
-        menu_text = self.font_small.render(f"菜单等级: {self.menu_level}", True, PINK)
-        self.screen.blit(menu_text, (10, 100))
+        menu_text = f"菜单等级: {self.menu_level}"
+        draw_text(self.screen, menu_text, 15, 100, size=18, color=(255, 105, 180))
         
-        # 每日统计
-        daily_text = self.font_small.render(f"今日顾客: {self.daily_customers} | 收入: {int(self.daily_revenue)}", True, BROWN)
-        self.screen.blit(daily_text, (SCREEN_WIDTH - 300, 70))
+        # 每日统计面板
+        stats_rect = (SCREEN_WIDTH - 230, 5, 225, 70)
+        draw_rounded_rect(self.screen, (255, 255, 255), stats_rect, 15)
+        draw_rounded_rect(self.screen, (200, 200, 200), stats_rect, 15, 3)
+        
+        daily_text = f"今日顾客: {self.daily_customers}"
+        draw_text(self.screen, daily_text, SCREEN_WIDTH - 220, 15, size=18, color=(139, 69, 19))
+        
+        revenue_text = f"收入: {int(self.daily_revenue)} 金币"
+        draw_text(self.screen, revenue_text, SCREEN_WIDTH - 220, 45, size=18, color=(139, 69, 19))
         
     def _draw_upgrade_costs(self):
-        """绘制升级费用"""
-        y_offset = 290
+        """绘制升级费用 - 卡通风格"""
+        y_offset = 295
+        
+        # 升级费用面板
+        cost_rect = (5, y_offset - 5, 180, 80)
+        draw_rounded_rect(self.screen, (255, 255, 255), cost_rect, 10)
+        draw_rounded_rect(self.screen, (200, 200, 200), cost_rect, 10, 2)
         
         # 厨师升级费用
         for chef in self.chefs:
             if chef.level < STAFF_TYPES['chef']['max_level']:
                 cost = STAFF_TYPES['chef']['level_up_cost'][chef.level - 1]
-                text = self.font_small.render(f"厨师Lv.{chef.level}→{chef.level+1}: {cost}金", True, DARK_GRAY)
-                self.screen.blit(text, (10, y_offset))
-                y_offset += 25
+                text = f"厨师Lv.{chef.level}→{chef.level+1}: {cost}金"
+                draw_text(self.screen, text, 12, y_offset, size=16, color=(100, 100, 100))
+                y_offset += 22
                 break
                 
         # 服务员升级费用
         for waiter in self.waiters:
             if waiter.level < STAFF_TYPES['waiter']['max_level']:
                 cost = STAFF_TYPES['waiter']['level_up_cost'][waiter.level - 1]
-                text = self.font_small.render(f"服务员Lv.{waiter.level}→{waiter.level+1}: {cost}金", True, DARK_GRAY)
-                self.screen.blit(text, (10, y_offset))
-                y_offset += 25
+                text = f"服务员Lv.{waiter.level}→{waiter.level+1}: {cost}金"
+                draw_text(self.screen, text, 12, y_offset, size=16, color=(100, 100, 100))
+                y_offset += 22
                 break
                 
         # 菜单解锁费用
@@ -562,109 +653,200 @@ class Game:
         has_next_menu = any(item['unlock_level'] == next_level for item in MENU_ITEMS)
         if has_next_menu:
             cost = 500 * next_level
-            text = self.font_small.render(f"解锁菜单等级{next_level}: {cost}金", True, DARK_GRAY)
-            self.screen.blit(text, (10, y_offset))
+            text = f"解锁菜单等级{next_level}: {cost}金"
+            draw_text(self.screen, text, 12, y_offset, size=16, color=(100, 100, 100))
             
     def _draw_pause_overlay(self):
-        """绘制暂停覆盖层"""
+        """绘制暂停覆盖层 - 卡通风格"""
         # 半透明背景
         overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT))
-        overlay.set_alpha(128)
-        overlay.fill(BLACK)
+        overlay.set_alpha(180)
+        overlay.fill((50, 50, 50))
         self.screen.blit(overlay, (0, 0))
         
+        # 暂停面板
+        panel_rect = (SCREEN_WIDTH // 2 - 150, SCREEN_HEIGHT // 3 - 50, 300, 250)
+        draw_rounded_rect(self.screen, (255, 255, 255), panel_rect, 20)
+        draw_rounded_rect(self.screen, (100, 100, 100), panel_rect, 20, 5)
+        
         # 暂停文本
-        pause_text = self.font_large.render("游戏暂停", True, WHITE)
-        pause_rect = pause_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 3))
-        self.screen.blit(pause_text, pause_rect)
+        pause_text = "游戏暂停"
+        draw_text(self.screen, pause_text, SCREEN_WIDTH // 2, SCREEN_HEIGHT // 3 + 20, 
+                  size=40, color=(50, 50, 50), center=True)
+        
+        # 装饰线
+        pygame.draw.line(self.screen, (200, 200, 200), 
+                        (SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT // 3 + 60),
+                        (SCREEN_WIDTH // 2 + 100, SCREEN_HEIGHT // 3 + 60), 3)
         
         # 按钮
         self.buttons['pause_continue'].draw(self.screen)
         self.buttons['pause_quit'].draw(self.screen)
         
     def _draw_settlement(self):
-        """绘制每日结算界面"""
+        """绘制每日结算界面 - 卡通风格"""
         # 背景
-        self.screen.fill(LIGHT_BROWN)
+        self.screen.fill((255, 248, 220))
+        
+        # 结算面板
+        panel_rect = (SCREEN_WIDTH // 2 - 250, 80, 500, 450)
+        draw_rounded_rect(self.screen, (255, 255, 255), panel_rect, 25)
+        draw_rounded_rect(self.screen, (180, 140, 100), panel_rect, 25, 6)
         
         # 标题
-        title = self.font_large.render(f"第 {self.day} 天结算", True, BROWN)
-        title_rect = title.get_rect(center=(SCREEN_WIDTH // 2, 100))
-        self.screen.blit(title, title_rect)
+        title_text = f"第 {self.day} 天结算"
+        draw_text(self.screen, title_text, SCREEN_WIDTH // 2, 120, 
+                  size=40, color=(139, 69, 19), center=True)
+        
+        # 装饰线
+        pygame.draw.line(self.screen, (200, 160, 120), 
+                        (SCREEN_WIDTH // 2 - 180, 170),
+                        (SCREEN_WIDTH // 2 + 180, 170), 4)
         
         # 统计信息
         stats = [
-            f"接待顾客数: {self.daily_customers}",
-            f"今日收入: {int(self.daily_revenue)} 金币",
-            f"当前满意度: {int(self.satisfaction)}%",
-            f"当前金币: {int(self.gold)}",
+            (f"接待顾客数: {self.daily_customers}", (65, 105, 225)),
+            (f"今日收入: {int(self.daily_revenue)} 金币", (255, 165, 0)),
+            (f"当前满意度: {int(self.satisfaction)}%", (50, 205, 50) if self.satisfaction > 60 else (255, 215, 0)),
+            (f"当前金币: {int(self.gold)}", (255, 69, 0) if self.gold < 0 else (50, 205, 50)),
             "",
-            f"每日支出: {DIFFICULTY_SETTINGS['daily_expenses']} 金币",
-            "员工工资将在明天扣除",
+            (f"明日支出: {DIFFICULTY_SETTINGS['daily_expenses']} 金币", (150, 150, 150)),
+            ("员工工资将在明天扣除", (150, 150, 150)),
         ]
         
-        y_offset = 180
-        for stat in stats:
-            text = self.font_medium.render(stat, True, DARK_GRAY)
-            text_rect = text.get_rect(center=(SCREEN_WIDTH // 2, y_offset))
-            self.screen.blit(text, text_rect)
-            y_offset += 50
-            
+        y_offset = 200
+        for stat, color in stats:
+            if stat:
+                draw_text(self.screen, stat, SCREEN_WIDTH // 2, y_offset, 
+                          size=24, color=color, center=True)
+            y_offset += 45
+        
         # 按钮
         self.buttons['settlement_next'].draw(self.screen)
         
     def _draw_game_over(self):
-        """绘制游戏结束界面"""
+        """绘制游戏结束界面 - 卡通风格"""
         # 背景
-        self.screen.fill(DARK_GRAY)
+        self.screen.fill((80, 80, 80))
+        
+        # 游戏结束面板
+        panel_rect = (SCREEN_WIDTH // 2 - 280, 120, 560, 380)
+        draw_rounded_rect(self.screen, (255, 100, 100), panel_rect, 25)
+        draw_rounded_rect(self.screen, (200, 50, 50), panel_rect, 25, 8)
         
         # 标题
-        title = self.font_large.render("游戏结束", True, RED)
-        title_rect = title.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 3))
-        self.screen.blit(title, title_rect)
+        title_text = "游戏结束"
+        draw_text(self.screen, title_text, SCREEN_WIDTH // 2, 180, 
+                  size=50, color=(255, 255, 255), center=True)
+        
+        # 装饰图标（哭脸）
+        self._draw_sad_face(SCREEN_WIDTH // 2, 250, 40)
         
         # 原因
         if self.day > DIFFICULTY_SETTINGS['max_days']:
             reason = f"你经营了 {self.day} 天，未能达到目标金币 {DIFFICULTY_SETTINGS['target_gold']}"
         else:
-            reason = f"你的金币不足，无法继续经营"
-        reason_text = self.font_medium.render(reason, True, WHITE)
-        reason_rect = reason_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2))
-        self.screen.blit(reason_text, reason_rect)
+            reason = "你的金币不足，无法继续经营"
+        
+        draw_text(self.screen, reason, SCREEN_WIDTH // 2, 320, 
+                  size=22, color=(255, 255, 255), center=True)
         
         # 最终数据
-        final_text = self.font_medium.render(f"最终金币: {int(self.gold)} | 经营天数: {self.day}", True, YELLOW)
-        final_rect = final_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 + 50))
-        self.screen.blit(final_text, final_rect)
+        final_text = f"最终金币: {int(self.gold)} | 经营天数: {self.day}"
+        draw_text(self.screen, final_text, SCREEN_WIDTH // 2, 360, 
+                  size=24, color=(255, 215, 0), center=True)
         
         # 按钮
         self.buttons['gameover_restart'].draw(self.screen)
         self.buttons['gameover_quit'].draw(self.screen)
         
+    def _draw_sad_face(self, x, y, size):
+        """绘制卡通哭脸"""
+        # 脸
+        pygame.draw.circle(self.screen, (255, 215, 0), (x, y), size)
+        pygame.draw.circle(self.screen, (0, 0, 0), (x, y), size, 3)
+        
+        # 眼睛（眼泪）
+        pygame.draw.ellipse(self.screen, (135, 206, 250), 
+                           (x - size//2 - 5, y - 5, 10, 15))
+        pygame.draw.ellipse(self.screen, (135, 206, 250), 
+                           (x + size//2 - 5, y - 5, 10, 15))
+        
+        # 嘴巴（倒过来的微笑）
+        pygame.draw.arc(self.screen, (0, 0, 0), 
+                       (x - size//3, y + 5, x + size//3, y + size//2),
+                       3.14, 6.28, 3)
+        
     def _draw_victory(self):
-        """绘制胜利界面"""
-        # 背景
-        self.screen.fill(GREEN)
+        """绘制胜利界面 - 卡通风格"""
+        # 背景 - 渐变效果
+        for i in range(SCREEN_HEIGHT):
+            color = (100 + i // 4, 200, 100 + i // 4)
+            pygame.draw.line(self.screen, color, (0, i), (SCREEN_WIDTH, i))
+        
+        # 胜利面板
+        panel_rect = (SCREEN_WIDTH // 2 - 300, 100, 600, 420)
+        draw_rounded_rect(self.screen, (255, 215, 0), panel_rect, 25)
+        draw_rounded_rect(self.screen, (255, 140, 0), panel_rect, 25, 8)
         
         # 标题
-        title = self.font_large.render("恭喜！你成功了！", True, WHITE)
-        title_rect = title.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 3))
-        self.screen.blit(title, title_rect)
+        title_text = "恭喜！你成功了！"
+        draw_text(self.screen, title_text, SCREEN_WIDTH // 2, 160, 
+                  size=50, color=(255, 69, 0), center=True)
+        
+        # 星星装饰
+        self._draw_star(SCREEN_WIDTH // 2 - 150, 180, 30, (255, 255, 255))
+        self._draw_star(SCREEN_WIDTH // 2 + 150, 180, 30, (255, 255, 255))
+        
+        # 笑脸装饰
+        self._draw_happy_face(SCREEN_WIDTH // 2, 250, 45)
         
         # 成就描述
         achievement = f"你在 {self.day} 天内达成了目标金币 {DIFFICULTY_SETTINGS['target_gold']}!"
-        achievement_text = self.font_medium.render(achievement, True, YELLOW)
-        achievement_rect = achievement_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2))
-        self.screen.blit(achievement_text, achievement_rect)
+        draw_text(self.screen, achievement, SCREEN_WIDTH // 2, 340, 
+                  size=24, color=(50, 50, 50), center=True)
         
         # 最终数据
-        final_text = self.font_medium.render(f"最终金币: {int(self.gold)} | 满意度: {int(self.satisfaction)}%", True, WHITE)
-        final_rect = final_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 + 50))
-        self.screen.blit(final_text, final_rect)
+        final_text = f"最终金币: {int(self.gold)} | 满意度: {int(self.satisfaction)}%"
+        draw_text(self.screen, final_text, SCREEN_WIDTH // 2, 390, 
+                  size=26, color=(255, 255, 255), center=True)
         
         # 按钮
         self.buttons['gameover_restart'].draw(self.screen)
         self.buttons['gameover_quit'].draw(self.screen)
+        
+    def _draw_star(self, x, y, size, color):
+        """绘制卡通星星"""
+        points = []
+        for i in range(10):
+            import math
+            angle = i * math.pi / 5 - math.pi / 2
+            r = size if i % 2 == 0 else size // 2
+            px = x + int(math.cos(angle) * r)
+            py = y + int(math.sin(angle) * r)
+            points.append((px, py))
+        
+        pygame.draw.polygon(self.screen, color, points)
+        pygame.draw.polygon(self.screen, (200, 200, 0), points, 3)
+        
+    def _draw_happy_face(self, x, y, size):
+        """绘制卡通笑脸"""
+        # 脸
+        pygame.draw.circle(self.screen, (255, 215, 0), (x, y), size)
+        pygame.draw.circle(self.screen, (0, 0, 0), (x, y), size, 3)
+        
+        # 眼睛
+        pygame.draw.ellipse(self.screen, (255, 255, 255), 
+                           (x - size//3, y - size//4, 12, 15))
+        pygame.draw.ellipse(self.screen, (255, 255, 255), 
+                           (x + size//3 - 12, y - size//4, 12, 15))
+        pygame.draw.circle(self.screen, (0, 0, 0), (x - size//3 + 6, y - size//4 + 5), 4)
+        pygame.draw.circle(self.screen, (0, 0, 0), (x + size//3 - 6, y - size//4 + 5), 4)
+        
+        # 嘴巴（微笑）
+        pygame.draw.arc(self.screen, (0, 0, 0), 
+                       (x - size//2, y, x + size//2, y + size//2),
+                       0, 3.14, 4)
         
     def end_day(self):
         """结束当天，进入结算"""
@@ -672,9 +854,9 @@ class Game:
 
 
 class Button:
-    """按钮类"""
+    """按钮类 - 卡通风格"""
     
-    def __init__(self, x, y, width, height, text, action, color=BLUE, hover_color=LIGHT_GRAY, image_key=None):
+    def __init__(self, x, y, width, height, text, action, color=(100, 149, 237)):
         self.x = x
         self.y = y
         self.width = width
@@ -682,51 +864,43 @@ class Button:
         self.text = text
         self.action = action
         self.color = color
-        self.hover_color = hover_color
-        self.font = pygame.font.Font(None, FONT_MEDIUM)
         self.is_hovered = False
-        self.image_key = image_key
-        self.image = None
-        
-        # 尝试加载PNG素材
-        if image_key and image_key in _button_images:
-            self.image = _button_images[image_key]
-            if self.image:
-                # 调整图片大小
-                self.image = pygame.transform.scale(self.image, (width, height))
         
     def draw(self, screen):
-        """绘制按钮"""
+        """绘制按钮 - 卡通风格"""
         # 检查鼠标是否悬停
         mouse_pos = pygame.mouse.get_pos()
         self.is_hovered = (self.x <= mouse_pos[0] <= self.x + self.width and
                            self.y <= mouse_pos[1] <= self.y + self.height)
         
-        # 优先使用PNG素材
-        if self.image:
-            # 绘制PNG图片
-            if self.is_hovered:
-                # 悬停时稍微放大
-                hover_image = pygame.transform.scale(self.image, 
-                                                     (int(self.width * 1.05), int(self.height * 1.05)))
-                hover_rect = hover_image.get_rect(center=(self.x + self.width // 2, 
-                                                          self.y + self.height // 2))
-                screen.blit(hover_image, hover_rect)
-            else:
-                screen.blit(self.image, (self.x, self.y))
+        # 悬停效果
+        if self.is_hovered:
+            # 放大一点
+            scale = 1.05
+            new_width = int(self.width * scale)
+            new_height = int(self.height * scale)
+            new_x = self.x - (new_width - self.width) // 2
+            new_y = self.y - (new_height - self.height) // 2
+            # 颜色变亮
+            hover_color = tuple(min(255, c + 40) for c in self.color)
         else:
-            # 备用：使用原有的绘制方法
-            # 绘制按钮背景
-            color = self.hover_color if self.is_hovered else self.color
-            pygame.draw.rect(screen, color, (self.x, self.y, self.width, self.height), border_radius=BUTTON_RADIUS)
-            
-            # 绘制边框
-            pygame.draw.rect(screen, DARK_GRAY, (self.x, self.y, self.width, self.height), 3, border_radius=BUTTON_RADIUS)
-            
-            # 绘制文本
-            text_surface = self.font.render(self.text, True, WHITE)
-            text_rect = text_surface.get_rect(center=(self.x + self.width // 2, self.y + self.height // 2))
-            screen.blit(text_surface, text_rect)
+            new_x, new_y, new_width, new_height = self.x, self.y, self.width, self.height
+            hover_color = self.color
+        
+        # 绘制按钮主体（圆角矩形）
+        draw_rounded_rect(screen, hover_color, (new_x, new_y, new_width, new_height), 15)
+        
+        # 绘制边框
+        draw_rounded_rect(screen, (50, 50, 50), (new_x, new_y, new_width, new_height), 15, 4)
+        
+        # 按钮高光
+        highlight_rect = (new_x + 8, new_y + 6, new_width - 16, 12)
+        draw_rounded_rect(screen, (255, 255, 255), highlight_rect, 6)
+        
+        # 绘制文本（使用中文支持）
+        center_x = new_x + new_width // 2
+        center_y = new_y + new_height // 2
+        draw_text(screen, self.text, center_x, center_y, size=22, color=(255, 255, 255), center=True)
         
     def is_clicked(self, mouse_pos):
         """检查是否被点击"""
